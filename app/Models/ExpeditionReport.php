@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class ExpeditionReport extends Model
 {
@@ -31,5 +32,10 @@ class ExpeditionReport extends Model
     public function observations(): HasMany
     {
         return $this->hasMany(ExpeditionObservation::class);
+    }
+
+    public function firstObservation(): HasOne
+    {
+        return $this->hasOne(ExpeditionObservation::class)->orderBy('id');
     }
 }

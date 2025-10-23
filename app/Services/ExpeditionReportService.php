@@ -9,22 +9,23 @@ class ExpeditionReportService
 {
     public function summary(string $region): Collection
     {
-        return ExpeditionReport::query()
+        $reports = ExpeditionReport::query()
             ->where('region', $region)
             ->orderByDesc('anomaly_score')
             ->limit(25)
-            ->get()
-            ->map(function (ExpeditionReport $report) {
-                $observationSamples = $report->observations->sum('sample_count');
+            ->with(['firstObservation:id,expedition_report_id,instrument'])
+            ->withSum('observations as observation_samples', 'sample_count')
+            ->get();
 
-                return [
-                    'expedition_code' => $report->expedition_code,
-                    'region' => $report->region,
-                    'anomaly_score' => $report->anomaly_score,
-                    'first_instrument' => optional($report->observations->first())->instrument,
-                    'observation_samples' => $observationSamples,
-                    'metadata' => $report->metadata,
-                ];
-            });
+        return $reports->map(function (ExpeditionReport $report) {
+            return [
+                'expedition_code' => $report->expedition_code,
+                'region' => $report->region,
+                'anomaly_score' => $report->anomaly_score,
+                'first_instrument' => optional($report->firstObservation)->instrument,
+                'observation_samples' => (int) ($report->observation_samples ?? 0),
+                'metadata' => $report->metadata,
+            ];
+        });
     }
 }
