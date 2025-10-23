@@ -15,8 +15,8 @@ class BulkSampleIngestionController extends Controller
     public function __invoke(BulkSampleIngestionRequest $request): JsonResponse
     {
         $lab = MarineLab::query()->where('alias', $request->input('lab_alias'))->firstOrFail();
-        $ingested = $this->service->ingest($lab, $request->validated());
+        $plan = $this->service->ingest($lab, $request->validated());
 
-        return response()->json(BulkIngestionResource::make($ingested));
+        return response()->json(BulkIngestionResource::make($plan), 202);
     }
 }
