@@ -2,35 +2,42 @@
 
 namespace App\Services;
 
+use App\Data\IngestionPlan;
+use App\Jobs\IngestMicroplasticsJob;
 use App\Models\MarineLab;
-use App\Models\MicroplasticSample;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
 class SampleIngestionService
 {
-    public function ingest(MarineLab $lab, array $payload): Collection
+    public function ingest(MarineLab $lab, array $payload): IngestionPlan
     {
-        $batchCount = max(1, (int) ($payload['batches'] ?? 6));
-        $iterations = max(1000, (int) ($payload['iterations'] ?? 480000));
+        $batchCount = max(1, (int)($payload['batches'] ?? 6));
+        $iterations = max(1000, (int)($payload['iterations'] ?? 480000));
+        $baseCount = max(1, (int)($payload['particle_count'] ?? 1250));
+        $depthStart = max(0, (int)($payload['depth_start'] ?? 15));
+        $temperature = (float)($payload['temperature'] ?? 12.5);
 
-        return Collection::times($batchCount, function (int $batchIndex) use ($lab, $iterations, $payload) {
-            $batchId = Str::uuid()->toString();
+        $batches = collect(range(0, $batchCount - 1))->map(fn($i) => [
+            'index' => $i,
+            'batch' => (string) Str::uuid(),
+        ])->all();
 
-            return Collection::times($iterations, function (int $turn) use ($lab, $batchIndex, $batchId, $payload) {
-                $depth = ($payload['depth_start'] ?? 15) + ($turn % 37);
-                $temperature = ($payload['temperature'] ?? 12.5) + ($batchIndex / 10);
-                $count = ($payload['particle_count'] ?? 1250) + ($turn % 97);
+        dispatch(new IngestMicroplasticsJob(
+            labId: $lab->id,
+            batches: $batches,
+            iterations: $iterations,
+            baseParticleCount: $baseCount,
+            depthStart: $depthStart,
+            temperature: $temperature,
+        ));
 
-                return MicroplasticSample::create([
-                    'marine_lab_id' => $lab->id,
-                    'batch' => $batchId,
-                    'particle_count' => $count,
-                    'depth_meters' => $depth,
-                    'temperature_celsius' => $temperature,
-                    'collected_at' => now()->subMinutes($turn % 180),
-                ]);
-            });
-        });
+        return new IngestionPlan(
+            totalBatches: $batchCount,
+            iterations: $iterations,
+            baseParticleCount: $baseCount,
+            depthStart: $depthStart,
+            temperature: $temperature,
+            batches: $batches,
+        );
     }
 }

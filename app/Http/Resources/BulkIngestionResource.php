@@ -2,16 +2,29 @@
 
 namespace App\Http\Resources;
 
+use App\Data\IngestionPlan;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Collection;
 
 /**
- * @mixin Collection
+ * @mixin Collection|IngestionPlan
  */
 class BulkIngestionResource extends JsonResource
 {
     public function toArray($request): array
     {
+        if ($this->resource instanceof IngestionPlan) {
+            return [
+                'total_batches' => $this->resource->totalBatches,
+                'processed' => 0,
+                'batches' => collect($this->resource->batches)->map(fn($b) => [
+                    'index' => $b['index'],
+                    'batch' => $b['batch'],
+                    'samples' => [],
+                ]),
+            ];
+        }
+
         return [
             'total_batches' => $this->resource->count(),
             'processed' => $this->resource->flatMap(fn($batch) => $batch)->count(),
